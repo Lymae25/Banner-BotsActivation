@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Outage Comms Runbook — MyNets 2.0 / Netta / Voice Bot</title>
+
+  <style>
+    :root{
+      /* Core palette (Nexi-ish dark) */
+      --bg0:#070b18;
+      --bg1:#0b0f2a;
+      --bg2:#0b1220;
+
+      --panel:#111a2e;
+      --panel2:#0f172a;
+
+      --text:#e6eefc;
+      --muted:#a9b7d3;
+
+      --accent:#4f8cff;
+      --ok:#22c55e;
+      --warn:#f59e0b;
+      --danger:#ef4444;
+
+      --line:rgba(255,255,255,.09);
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --radius:14px;
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    *{box-sizing:border-box}
+
+    /* =========================
+       NEXI BRAND BACKGROUND
+       - Uses assets/nexi-logo.webp
+       - Keeps UI readable
+       ========================= */
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+
+      background:
+        radial-gradient(1200px 800px at 18% 0%, rgba(79,140,255,.18), transparent 60%),
+        radial-gradient(1000px 700px at 85% 15%, rgba(120,84,255,.14), transparent 58%),
+        linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 45%, var(--bg0) 100%);
+    }
+
+    /* Deep overlay glow */
+    body::before{
+      content:"";
+      position:fixed;
+      inset:-20px;
+      z-index:-2;
+      pointer-events:none;
+      background:
+        radial-gradient(900px 600px at 10% 40%, rgba(79,140,255,.16), transparent 65%),
+        radial-gradient(900px 600px at 85% 70%, rgba(34,197,94,.08), transparent 70%);
+      filter: blur(2px);
+      opacity:.9;
+    }
+
+    /* Nexi watermark logo (subtle + brand-safe) */
+    body::after{
+      content:"";
+      position:fixed;
+      inset:0;
+      z-index:-1;
+      pointer-events:none;
+
+      background-image: url("assets/nexi-logo.webp");
+      background-repeat:no-repeat;
+      background-position: 86% 78%;
+      background-size: min(560px, 72vw);
+
+      opacity:0.06; /* subtle watermark */
+      filter: grayscale(100%) contrast(120%);
+    }
+
+    a{color:var(--accent); text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    header{
+      padding:24px 18px 12px;
+      max-width:1200px;
+      margin:0 auto;
+    }
+
+    .title{
+      display:flex;
+      flex-wrap:wrap;
+      gap:12px;
+      align-items:flex-end;
+      justify-content:space-between;
+    }
+
+    h1{
+      margin:0;
+      font-size:22px;
+      letter-spacing:.2px;
+    }
+
+    .subtitle{
+      margin:6px 0 0;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .badgeRow{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+    }
+
+    .badge{
+      border:1px solid var(--line);
+      padding:7px 10px;
+      border-radius:999px;
+      font-size:12px;
+      color:var(--muted);
+      background: rgba(255,255,255,.03);
+      white-space:nowrap;
+    }
+
+    .badge.brand{
+      border-color: rgba(108,111,255,.7);
+      color:#d6d8ff;
+      background: rgba(108,111,255,.12);
+    }
+
+    /* Top-right "This is the process" button */
+    .processBtn{
+      border:1px solid rgba(79,140,255,.55);
+      background: rgba(79,140,255,.16);
+      color:var(--text);
+      padding:7px 10px;
+      border-radius:999px;
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .processBtn:hover{filter:brightness(1.08)}
+
+    main{
+      max-width:1200px;
+      margin:0 auto;
+      padding:12px 18px 28px;
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+    }
+    @media (max-width: 980px){
+      main{grid-template-columns:1fr}
+    }
+
+    .card{
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border:1px solid rgba(79,140,255,.18);
+      border-radius:var(--radius);
+      box-shadow:
+        var(--shadow),
+        inset 0 1px 0 rgba(255,255,255,.04);
+      overflow:hidden;
+      backdrop-filter: blur(4px);
+    }
+
+    .card h2{
+      margin:0;
+      padding:14px 14px 10px;
+      font-size:14px;
+      letter-spacing:.3px;
+      border-bottom:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+
+    .card .content{padding:14px}
+
+    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    @media (max-width:640px){ .grid2{grid-template-columns:1fr} }
+
+    label{display:block; font-size:12px; color:var(--muted); margin:0 0 6px}
+
+    input, select, textarea{
+      width:100%;
+      background: rgba(255,255,255,.03);
+      border:1px solid var(--line);
+      color:var(--text);
+      padding:10px 10px;
+      border-radius:12px;
+      outline:none;
+      font-family:var(--sans);
+    }
+
+    textarea{min-height:84px; resize:vertical}
+
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(79,140,255,.65);
+      box-shadow:0 0 0 3px rgba(79,140,255,.18)
+    }
+
+    .btnRow{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+
+    button{
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.05);
+      color:var(--text);
+      padding:9px 11px;
+      border-radius:12px;
+      cursor:pointer;
+      font-size:12px;
+    }
+    button.primary{background: rgba(79,140,255,.22); border-color: rgba(79,140,255,.55)}
+    button.danger{background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.55)}
+    button.ok{background: rgba(34,197,94,.18); border-color: rgba(34,197,94,.55)}
+    button:hover{filter:brightness(1.08)}
+
+    .pill{
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      font-size:12px;
+      color:var(--muted);
+      background: rgba(255,255,255,.03);
+      white-space:nowrap;
+    }
+
+    .toggle{
+      display:flex; align-items:center; gap:10px;
+      padding:10px;
+      border:1px solid var(--line);
+      border-radius:12px;
+      background: rgba(255,255,255,.02);
+      min-height:58px;
+    }
+    .toggle input{width:auto}
+
+    .small{font-size:12px}
+    .muted{color:var(--muted)}
+    .mono{font-family:var(--mono)}
+
+    .divider{height:1px; background:var(--line); margin:12px 0}
+
+    .tabs{display:flex; gap:8px; flex-wrap:wrap}
+
+    .tab{
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      font-size:12px;
+      color:var(--muted);
+      cursor:pointer;
+      user-select:none;
+    }
+    .tab.active{
+      color:var(--text);
+      border-color: rgba(79,140,255,.65);
+      background: rgba(79,140,255,.16);
+    }
+
+    .templateBox{
+      border:1px solid var(--line);
+      border-radius:14px;
+      overflow:hidden;
+      background: rgba(0,0,0,.12);
+    }
+
+    .templateHead{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 12px;
+      border-bottom:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      gap:8px;
+    }
+
+    .templateBody{
+      padding:12px;
+      white-space:pre-wrap;
+      font-family: var(--mono);
+      font-size:12px;
+      line-height:1.35;
+    }
+
+    .tasks{display:grid; gap:8px}
+
+    .task{
+      padding:10px;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background: rgba(255,255,255,.02);
+      display:grid;
+      grid-template-columns: 22px 1fr;
+      gap:10px;
+      align-items:flex-start;
+    }
+
+    .task .meta{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px}
+
+    .tag{
+      font-size:11px;
+      color:var(--muted);
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+    }
+
+    .progress{
+      height:10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      overflow:hidden;
+      border:1px solid var(--line);
+    }
+    .progress > div{
+      height:100%;
+      width:0;
+      background: linear-gradient(90deg, var(--accent), #6ee7ff)
+    }
+
+    .logItem{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:10px;
+      background: rgba(255,255,255,.02);
+    }
+    .logItem .top{display:flex; justify-content:space-between; gap:10px}
+
+    .rightCol .card{position:sticky; top:14px}
+    @media (max-width: 980px){ .rightCol .card{position:static} }
+
+    /* =========================
+       PROCESS MODAL (overlay)
+       ========================= */
+    .modalOverlay{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.62);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index:9999;
+    }
+
+    .modal{
+      width:min(980px, 100%);
+      background: linear-gradient(180deg, rgba(17,26,46,.98), rgba(15,23,42,.98));
+      border:1px solid var(--line);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    /* Modal watermark (extra “Nexi concept” look) */
+    .modal::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      background-image: url("assets/nexi-logo.webp");
+      background-repeat:no-repeat;
+      background-position: 92% 88%;
+      background-size: min(420px, 70vw);
+      opacity:0.05;
+      pointer-events:none;
+      filter: grayscale(100%) contrast(120%);
+    }
+
+    .modalHeader{
+      position:relative;
+      z-index:1;
+      padding:12px 14px;
+      border-bottom:1px solid var(--line);
+      background: rgba(255,255,255,.02);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+
+    .modalHeader strong{font-size:14px; letter-spacing:.3px}
+
+    .modalBody{
+      position:relative;
+      z-index:1;
+      padding:14px
+    }
+
+    .flow{display:grid; gap:10px}
+
+    .node{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:12px;
+      background: rgba(255,255,255,.02);
+    }
+    .node .nTitle{font-weight:700}
+    .node .nText{margin-top:6px; color:var(--muted); font-size:12px; line-height:1.35}
+
+    .arrowRow{
+      display:flex; justify-content:center;
+      color:rgba(255,255,255,.55);
+      font-family:var(--mono);
+      letter-spacing:1px;
+      user-select:none;
+    }
+
+    .split3{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap:10px;
+    }
+    @media (max-width: 900px){
+      .split3{grid-template-columns:1fr}
+    }
+
+    .node.info{border-color: rgba(79,140,255,.55)}
+    .node.warn{border-color: rgba(245,158,11,.6)}
+    .node.danger{border-color: rgba(239,68,68,.6)}
+    .node.ok{border-color: rgba(34,197,94,.55)}
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="title">
+    <div>
+      <h1>Outage Communication Runbook — MyNets 2.0 / Netta / Voice Bot</h1>
+      <p class="subtitle">
+        Interactive workflow to coordinate: verification → decision → Teams stakeholder comms → MyNets banner → Netta update → Voice bot activation → monitoring → closeout.
+      </p>
+    </div>
+
+    <div class="badgeRow">
+      <div class="processBtn" id="openProcess">This is the process</div>
+      <span class="badge brand">Nexi — Internal Concept (Banner/Bots Activation)</span>
+      <span class="badge">Single-file HTML</span>
+      <span class="badge">SharePoint embed friendly</span>
+      <span class="badge">Saves state locally</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: INPUTS -->
+  <section class="card">
+    <h2>
+      1) Incident intake
+      <span class="pill" id="statusPill">Status: Draft</span>
+    </h2>
+
+    <div class="content">
+      <div class="grid2">
+        <div>
+          <label for="scenario">Scenario</label>
+          <select id="scenario"></select>
+        </div>
+
+        <div>
+          <label for="priority">Priority</label>
+          <select id="priority">
+            <option value="P3">P3 — Minor / limited</option>
+            <option value="P2">P2 — Major / multi-customer</option>
+            <option value="P1">P1 — Critical / widespread</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="grid2">
+        <div>
+          <label for="incidentId">Incident / Ticket ID (optional)</label>
+          <input id="incidentId" placeholder="e.g., INC0883173" />
+        </div>
+        <div>
+          <label for="markets">Affected markets/locales</label>
+          <input id="markets" placeholder="e.g., DK, NO, SE, FI" />
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div>
+          <label for="startTime">Start time (optional)</label>
+          <input id="startTime" placeholder="e.g., 18 Feb 2026 20:15 UTC" />
+        </div>
+        <div>
+          <label for="customerIssue">Customer issue</label>
+          <input id="customerIssue" placeholder="e.g., Terminals down / no network" />
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label for="impact">Impact details (what customers experience)</label>
+        <textarea id="impact" placeholder="Describe what is happening, scope, and any confirmation signals."></textarea>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="grid2">
+        <div class="toggle">
+          <input type="checkbox" id="widespread" />
+          <div>
+            <div><strong>Widespread impact</strong></div>
+            <div class="small muted">Impacts a large portion of customers / multiple reports.</div>
+          </div>
+        </div>
+
+        <div class="toggle">
+          <input type="checkbox" id="highVolume" />
+          <div>
+            <div><strong>High call volume expected</strong></div>
+            <div class="small muted">Queue pressure — aim to deflect via banner + bots.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="toggle">
+          <input type="checkbox" id="needsBanner" />
+          <div>
+            <div><strong>Enable MyNets 2.0 banner</strong></div>
+            <div class="small muted">Show incident/info banner to merchants.</div>
+          </div>
+        </div>
+
+        <div class="toggle">
+          <input type="checkbox" id="needsNetta" />
+          <div>
+            <div><strong>Update Netta (chat bot)</strong></div>
+            <div class="small muted">Publish an outage message / deflection guidance.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:10px">
+        <div class="toggle">
+          <input type="checkbox" id="needsVoiceBot" />
+          <div>
+            <div><strong>Activate Voice Bot</strong></div>
+            <div class="small muted">IVR guidance / routing message during outage.</div>
+          </div>
+        </div>
+
+        <div class="toggle">
+          <input type="checkbox" id="notifySME" checked />
+          <div>
+            <div><strong>Notify SME CommCentre</strong></div>
+            <div class="small muted">Coordinate trained stakeholders in the Teams group.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="btnRow">
+        <button class="primary" id="btnBuild">Build tasks + templates</button>
+        <button id="btnSave">Save</button>
+        <button id="btnReset" class="danger">Reset</button>
+        <span class="muted small">Tip: This page saves to your browser storage.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: TEMPLATES -->
+  <aside class="rightCol">
+    <section class="card">
+      <h2>
+        2) Copy-ready comms templates
+        <span class="pill" id="progressPill">0% complete</span>
+      </h2>
+
+      <div class="content">
+        <div class="tabs" id="tabs"></div>
+
+        <div class="templateBox" style="margin-top:10px">
+          <div class="templateHead">
+            <div>
+              <strong id="templateTitle">Teams message</strong>
+              <div class="small muted" id="templateHint">Post this in SME CommCentre.</div>
+            </div>
+            <div class="btnRow">
+              <button class="ok" id="btnCopy">Copy</button>
+            </div>
+          </div>
+          <div class="templateBody" id="templateBody"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="small muted">
+          <strong>Owners (editable in code):</strong>
+          <div id="ownersBox" style="margin-top:6px"></div>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- LEFT BOTTOM: TASKS -->
+  <section class="card">
+    <h2>
+      3) Action checklist (assign + track)
+      <span class="pill"><span id="taskCount">0</span> tasks</span>
+    </h2>
+
+    <div class="content">
+      <div class="progress" aria-label="progress">
+        <div id="progressBar"></div>
+      </div>
+
+      <div class="small muted" style="margin-top:8px">
+        Mark tasks as done to update completion.
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="tasks" id="tasks"></div>
+
+      <div class="divider"></div>
+
+      <div class="grid2">
+        <div>
+          <label for="logText">Log update</label>
+          <input id="logText" placeholder="e.g., Banner published for DK + NO. Netta updated with deflection." />
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px">
+          <button class="primary" id="btnAddLog" style="width:100%">Add to timeline</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px" id="timeline"></div>
+    </div>
+  </section>
+</main>
+
+<!-- PROCESS MODAL -->
+<div class="modalOverlay" id="processModal" aria-hidden="true">
+  <div class="modal">
+    <div class="modalHeader">
+      <strong>This is the process</strong>
+      <div class="btnRow">
+        <button id="closeProcess">Close</button>
+      </div>
+    </div>
+
+    <div class="modalBody">
+      <div class="flow">
+        <div class="node info">
+          <div class="nTitle">1) Intake</div>
+          <div class="nText">Customer reports issue (calls/chats). Capture customer issue, markets, time, and impact signals.</div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="node warn">
+          <div class="nTitle">2) Verify scope</div>
+          <div class="nText">Confirm if it’s widespread + whether call volume is increasing.</div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="node danger">
+          <div class="nTitle">3) Decide actions (deflection)</div>
+          <div class="nText">If widespread/high volume: enable MyNets banner + update Netta + activate Voice bot.</div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="node info">
+          <div class="nTitle">4) Notify SME CommCentre</div>
+          <div class="nText">Post summary + assign owners (banner, bot updates, text authoring).</div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="split3">
+          <div class="node danger">
+            <div class="nTitle">5A) MyNets banner</div>
+            <div class="nText">Publish incident/info banner (EN + locales as needed) and verify it is visible.</div>
+          </div>
+          <div class="node warn">
+            <div class="nTitle">5B) Netta update</div>
+            <div class="nText">Publish outage/deflection message and keep it updated.</div>
+          </div>
+          <div class="node warn">
+            <div class="nTitle">5C) Voice bot</div>
+            <div class="nText">Activate the outage greeting / routing message for affected markets.</div>
+          </div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="node info">
+          <div class="nTitle">6) Monitor</div>
+          <div class="nText">Track volumes, customer feedback, and incident status. Update texts if needed.</div>
+        </div>
+
+        <div class="arrowRow">│<br/>▼</div>
+
+        <div class="node ok">
+          <div class="nTitle">7) Closeout</div>
+          <div class="nText">Remove banner/bot messages, confirm restoration, and post final update in SME CommCentre.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const CONFIG = {
+    teamsGroupName: "SME CommCentre",
+    owners: {
+      bannerPublishers: [
+        { name: "Lymae Jan Moses Ingalla", email: "lymae.ingalla@nexigroup.com" },
+        { name: "Jyrki Kippola", email: "jyrki.kippola@nexigroup.com" },
+        { name: "Mikkel Gjessing", email: "mikkel.gjessing@nexigroup.com" }
+      ],
+      botHandlers: [
+        { name: "Floorcoaches (role)", email: "" }
+      ],
+      textAuthor: [
+        { name: "Heli Tuulikki Koel", email: "heli.koel@nexigroup.com" }
+      ]
+    },
+    links: {
+      mynetsPortal: "https://my.nets.eu/portal"
+    }
+  };
+
+  const SCENARIOS = [
+    {
+      id:"terminals_down",
+      name:"Terminals down / 'No network' (potential telco issue)",
+      issue:"Customers report terminals are down / no network",
+      defaultImpact:"Multiple customers report terminals are not working (no network). Verify scope and confirm whether it impacts a large portion of merchants. If widespread + high call volume, activate banner + bots to deflect calls.",
+      suggestedActions:{ banner:true, netta:true, voice:true, notify:true }
+    },
+    {
+      id:"phone_lines_down",
+      name:"Phone lines down (chat still available)",
+      issue:"Phone lines down; chat available",
+      defaultImpact:"Phone line outage causing customers to be unable to reach support by phone. Use MyNets banner + Netta to route customers to chat/email and reduce frustration.",
+      suggestedActions:{ banner:true, netta:true, voice:true, notify:true }
+    },
+    {
+      id:"mynets_reporting_issue",
+      name:"MyNets reporting / settlement visibility issue",
+      issue:"Can't see settlement reports / transactions",
+      defaultImpact:"Merchants cannot see settlement reports or transactions in MyNets. Add MyNets banner targeted to relevant product agreement type and update bot messaging to reduce call volume.",
+      suggestedActions:{ banner:true, netta:true, voice:false, notify:true }
+    },
+    {
+      id:"other",
+      name:"Other / custom",
+      issue:"",
+      defaultImpact:"",
+      suggestedActions:{ banner:false, netta:false, voice:false, notify:true }
+    }
+  ];
+
+  const $ = (id)=>document.getElementById(id);
+  const stateKey = "outage_runbook_state_nexi_v1";
+
+  const dom = {
+    // modal
+    openProcess: $("openProcess"),
+    closeProcess: $("closeProcess"),
+    processModal: $("processModal"),
+
+    scenario: $("scenario"),
+    priority: $("priority"),
+    incidentId: $("incidentId"),
+    markets: $("markets"),
+    startTime: $("startTime"),
+    customerIssue: $("customerIssue"),
+    impact: $("impact"),
+    widespread: $("widespread"),
+    highVolume: $("highVolume"),
+    needsBanner: $("needsBanner"),
+    needsNetta: $("needsNetta"),
+    needsVoiceBot: $("needsVoiceBot"),
+    notifySME: $("notifySME"),
+
+    btnBuild: $("btnBuild"),
+    btnSave: $("btnSave"),
+    btnReset: $("btnReset"),
+
+    tasks: $("tasks"),
+    taskCount: $("taskCount"),
+
+    tabs: $("tabs"),
+    templateTitle: $("templateTitle"),
+    templateHint: $("templateHint"),
+    templateBody: $("templateBody"),
+    btnCopy: $("btnCopy"),
+    ownersBox: $("ownersBox"),
+
+    statusPill: $("statusPill"),
+    progressPill: $("progressPill"),
+    progressBar: $("progressBar"),
+
+    logText: $("logText"),
+    btnAddLog: $("btnAddLog"),
+    timeline: $("timeline")
+  };
+
+  let model = { version:1, activeTemplate:"teams", tasks:[], logs:[] };
+
+  // Modal open/close
+  dom.openProcess.addEventListener("click", ()=>{
+    dom.processModal.style.display = "flex";
+    dom.processModal.setAttribute("aria-hidden","false");
+  });
+  dom.closeProcess.addEventListener("click", closeModal);
+  dom.processModal.addEventListener("click", (e)=>{
+    if(e.target === dom.processModal) closeModal();
+  });
+  window.addEventListener("keydown", (e)=>{
+    if(e.key === "Escape") closeModal();
+  });
+  function closeModal(){
+    dom.processModal.style.display = "none";
+    dom.processModal.setAttribute("aria-hidden","true");
+  }
+
+  function initScenario(){
+    dom.scenario.innerHTML = SCENARIOS.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
+    dom.scenario.addEventListener("change", applyScenario);
+    applyScenario();
+  }
+
+  function applyScenario(){
+    const s = SCENARIOS.find(x=>x.id===dom.scenario.value) || SCENARIOS[0];
+    if(!dom.customerIssue.value) dom.customerIssue.value = s.issue || "";
+    if(!dom.impact.value) dom.impact.value = s.defaultImpact || "";
+    dom.needsBanner.checked = !!s.suggestedActions.banner;
+    dom.needsNetta.checked = !!s.suggestedActions.netta;
+    dom.needsVoiceBot.checked = !!s.suggestedActions.voice;
+    dom.notifySME.checked = !!s.suggestedActions.notify;
+    setStatus("Draft");
+    renderTabs(); renderTemplate();
+    if(!model.tasks.length){ buildTasks(); renderTasks(); }
+  }
+
+  function computeSummary(){
+    const id = dom.incidentId.value.trim();
+    const pr = dom.priority.value;
+    const mk = dom.markets.value.trim() || "TBD";
+    const st = dom.startTime.value.trim() || "TBD";
+    const issue = dom.customerIssue.value.trim() || "TBD";
+    return { id, pr, mk, st, issue };
+  }
+
+  function recommendedActions(){
+    return {
+      notify: dom.notifySME.checked,
+      banner: dom.needsBanner.checked,
+      netta: dom.needsNetta.checked,
+      voice: dom.needsVoiceBot.checked
+    };
+  }
+
+  function templateTeams(){
+    const {id, pr, mk, st, issue} = computeSummary();
+    const acts = recommendedActions();
+    const lines = [];
+    lines.push("🚨 OUTAGE / INCIDENT COORDINATION");
+    lines.push("");
+    lines.push(`Priority: ${pr}`);
+    if(id) lines.push(`Incident/Ticket: ${id}`);
+    lines.push(`Markets/locales: ${mk}`);
+    lines.push(`Start time: ${st}`);
+    lines.push(`Customer issue: ${issue}`);
+    lines.push("");
+    lines.push("Impact details:");
+    lines.push(dom.impact.value.trim() || "(add details)");
+    lines.push("");
+    lines.push("Requested actions:");
+    lines.push(`- MyNets 2.0 banner: ${acts.banner ? "YES" : "NO"}`);
+    lines.push(`- Netta update: ${acts.netta ? "YES" : "NO"}`);
+    lines.push(`- Voice bot activation: ${acts.voice ? "YES" : "NO"}`);
+    lines.push("");
+    lines.push("Owners (suggested):");
+    lines.push(`- Banner publishers: ${CONFIG.owners.bannerPublishers.map(p=>p.name).join(", ")}`);
+    lines.push(`- Text author: ${CONFIG.owners.textAuthor.map(p=>p.name).join(", ")}`);
+    lines.push(`- Bot handlers: ${CONFIG.owners.botHandlers.map(p=>p.name).join(", ")}`);
+    lines.push("");
+    lines.push("Next update time: (set)");
+    return lines.join("\n");
+  }
+
+  function templateBanner(){
+    const {mk, issue} = computeSummary();
+    const header = `Service disruption (${mk}) — ${issue}`;
+    const body =
+`We are currently experiencing an issue affecting some customers.
+
+What you may see: ${issue}
+What we are doing: Our teams are investigating and working to restore service as soon as possible.
+
+If you need help, please use chat support via MyNets or check our support updates.
+We will provide updates here as we learn more.`;
+
+    const cta = "Read more";
+    const ctaUrl = CONFIG.links.mynetsPortal;
+    return [
+      `BANNER HEADER (EN):\n${header}`,
+      "",
+      `BANNER BODY (EN):\n${body}`,
+      "",
+      `CTA (optional): ${cta}\nCTA URL (optional): ${ctaUrl}`,
+      "",
+      "Publishing reminder:",
+      "- Add English content, then localize per affected locale(s).",
+      "- Publish both the incident entry AND the localized content for it to show."
+    ].join("\n");
+  }
+
+  function templateNetta(){
+    const {id, mk, issue} = computeSummary();
+    const tag = id ? ` (Ref: ${id})` : "";
+    return [
+      "NETTA (CHATBOT) OUTAGE MESSAGE — EN",
+      "",
+      `We’re currently aware of a service issue affecting some customers in ${mk}.${tag}`,
+      `You may experience: ${issue}.`,
+      "",
+      "What you can do now:",
+      "- If your request is urgent, start a chat and provide your merchant details + what you are seeing.",
+      "- If this impacts terminals, include terminal ID(s) and location(s).",
+      "",
+      "We’re investigating and will update as soon as we have more information."
+    ].join("\n");
+  }
+
+  function templateVoice(){
+    const {id, mk, issue} = computeSummary();
+    const tag = id ? `Reference ${id}. ` : "";
+    return [
+      "VOICE BOT / IVR GREETING — EN (TEMPLATE)",
+      "",
+      `Hello. ${tag}We are currently experiencing a service disruption affecting customers in ${mk}.`,
+      `If you are calling about: ${issue}, please consider using chat support for faster assistance.`,
+      "We are working to restore service as quickly as possible. Thank you for your patience."
+    ].join("\n");
+  }
+
+  const TEMPLATE_DEFS = [
+    { key:"teams", title:"Teams message", hint:`Post this in ${CONFIG.teamsGroupName}.`, builder:templateTeams },
+    { key:"banner", title:"MyNets banner (EN)", hint:"Header/body + CTA. Target locales/products as needed.", builder:templateBanner },
+    { key:"netta", title:"Netta message (EN)", hint:"Use as the outage/deflection message in the chatbot.", builder:templateNetta },
+    { key:"voice", title:"Voice bot/IVR (EN)", hint:"Greeting template for voice bot activation.", builder:templateVoice }
+  ];
+
+  function renderTabs(){
+    dom.tabs.innerHTML = "";
+    TEMPLATE_DEFS.forEach(t=>{
+      const el = document.createElement("div");
+      el.className = "tab" + (model.activeTemplate===t.key ? " active" : "");
+      el.textContent = t.title;
+      el.onclick = ()=>{ model.activeTemplate=t.key; renderTabs(); renderTemplate(); persist(); };
+      dom.tabs.appendChild(el);
+    });
+  }
+
+  function renderTemplate(){
+    const t = TEMPLATE_DEFS.find(x=>x.key===model.activeTemplate) || TEMPLATE_DEFS[0];
+    dom.templateTitle.textContent = t.title;
+    dom.templateHint.textContent = t.hint;
+    dom.templateBody.textContent = t.builder();
+  }
+
+  function buildTasks(){
+    const acts = recommendedActions();
+    const base = [];
+
+    if(acts.notify){
+      base.push({
+        id:"notify_sme",
+        title:`Notify stakeholders in Teams (${CONFIG.teamsGroupName})`,
+        owner:"Incident coordinator",
+        tags:["Comms","Coordination"],
+        done:false,
+        details:"Post the situation + requested actions and assign owners."
+      });
+    }
+    if(acts.banner){
+      base.push({
+        id:"draft_banner_text",
+        title:"Draft customer-facing banner text (EN) + locales needed",
+        owner:"Text author",
+        tags:["MyNets","Banner"],
+        done:false,
+        details:"Keep it short, factual, and updateable."
+      });
+      base.push({
+        id:"publish_banner",
+        title:"Publish MyNets 2.0 banner (Contentful incident/info entry)",
+        owner:"Banner publisher",
+        tags:["MyNets","Contentful","Publish"],
+        done:false,
+        details:"Create incident/info entry, add EN header/body, localize for markets, publish both entry + localized content, verify visibility."
+      });
+    }
+    if(acts.netta){
+      base.push({
+        id:"update_netta",
+        title:"Update Netta chatbot outage message",
+        owner:"Bot handler / Floorcoaches",
+        tags:["Netta","Chatbot"],
+        done:false,
+        details:"Add deflection guidance, affected markets, and reference ID if available."
+      });
+    }
+    if(acts.voice){
+      base.push({
+        id:"activate_voice",
+        title:"Activate Voice Bot / IVR outage greeting",
+        owner:"Bot handler / Floorcoaches",
+        tags:["Voice bot","IVR"],
+        done:false,
+        details:"Enable/route the correct greeting and confirm it is live for the affected market(s)."
+      });
+    }
+
+    base.push({
+      id:"monitor",
+      title:"Monitor volume + incident updates; refresh banner/bot text as needed",
+      owner:"Incident coordinator",
+      tags:["Monitor","Update"],
+      done:false,
+      details:"Update frequency: set a cadence depending on Priority."
+    });
+
+    base.push({
+      id:"closeout",
+      title:"Closeout: remove banner/bot messages and post final update",
+      owner:"Incident coordinator",
+      tags:["Closeout"],
+      done:false,
+      details:"When resolved, remove customer comms and confirm normal flows are restored."
+    });
+
+    model.tasks = base;
+  }
+
+  function renderTasks(){
+    dom.tasks.innerHTML = "";
+    dom.taskCount.textContent = model.tasks.length;
+    model.tasks.forEach((t, idx)=>{
+      const wrap = document.createElement("div");
+      wrap.className = "task";
+      wrap.innerHTML = `
+        <input type="checkbox" ${t.done ? "checked":""} aria-label="done" />
+        <div>
+          <div><strong>${t.title}</strong></div>
+          <div class="small muted">${t.details}</div>
+          <div class="meta">
+            <span class="tag">Owner: ${t.owner}</span>
+            ${t.tags.map(x=>`<span class="tag">${x}</span>`).join("")}
+          </div>
+        </div>
+      `;
+      const cb = wrap.querySelector("input[type=checkbox]");
+      cb.addEventListener("change", ()=>{
+        model.tasks[idx].done = cb.checked;
+        updateProgress();
+        persist();
+      });
+      dom.tasks.appendChild(wrap);
+    });
+    updateProgress();
+  }
+
+  function renderOwners(){
+    const b = CONFIG.owners.bannerPublishers.map(p=>`• ${p.name}${p.email?` <span class="mono muted">(${p.email})</span>`:""}`).join("<br/>");
+    const t = CONFIG.owners.textAuthor.map(p=>`• ${p.name}${p.email?` <span class="mono muted">(${p.email})</span>`:""}`).join("<br/>");
+    const h = CONFIG.owners.botHandlers.map(p=>`• ${p.name}${p.email?` <span class="mono muted">(${p.email})</span>`:""}`).join("<br/>");
+
+    dom.ownersBox.innerHTML = `
+      <div class="divider" style="margin:8px 0 10px"></div>
+      <div><strong>Banner publishers</strong><br/>${b || "-"}</div>
+      <div class="divider" style="margin:10px 0"></div>
+      <div><strong>Text author</strong><br/>${t || "-"}</div>
+      <div class="divider" style="margin:10px 0"></div>
+      <div><strong>Bot handlers</strong><br/>${h || "-"}</div>
+    `;
+  }
+
+  function updateProgress(){
+    const total = model.tasks.length || 1;
+    const done = model.tasks.filter(t=>t.done).length;
+    const pct = Math.round((done/total)*100);
+    dom.progressBar.style.width = pct + "%";
+    dom.progressPill.textContent = pct + "% complete";
+    dom.statusPill.textContent = pct===0 ? "Status: Draft" : (pct<100 ? "Status: In progress" : "Status: Ready to close");
+  }
+  function setStatus(txt){ dom.statusPill.textContent = "Status: " + txt; }
+
+  function addLog(text){
+    const now = new Date();
+    model.logs.unshift({ at: now.toISOString(), text: text.trim() });
+    renderTimeline(); persist();
+  }
+
+  function escapeHtml(s){
+    return (s||"").replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function renderTimeline(){
+    dom.timeline.innerHTML = "";
+    if(!model.logs.length){
+      dom.timeline.innerHTML = `<div class="small muted">No timeline entries yet.</div>`;
+      return;
+    }
+    model.logs.forEach((l, idx)=>{
+      const el = document.createElement("div");
+      el.className = "logItem";
+      const when = new Date(l.at);
+      el.innerHTML = `
+        <div class="top">
+          <div class="mono small">${when.toLocaleString()}</div>
+          <button class="danger" data-idx="${idx}">Delete</button>
+        </div>
+        <div style="margin-top:8px">${escapeHtml(l.text)}</div>
+      `;
+      el.querySelector("button").onclick = ()=>{
+        model.logs.splice(idx,1);
+        renderTimeline();
+        persist();
+      };
+      dom.timeline.appendChild(el);
+    });
+  }
+
+  function captureInputs(){
+    return {
+      scenario: dom.scenario.value,
+      priority: dom.priority.value,
+      incidentId: dom.incidentId.value,
+      markets: dom.markets.value,
+      startTime: dom.startTime.value,
+      customerIssue: dom.customerIssue.value,
+      impact: dom.impact.value,
+      widespread: dom.widespread.checked,
+      highVolume: dom.highVolume.checked,
+      needsBanner: dom.needsBanner.checked,
+      needsNetta: dom.needsNetta.checked,
+      needsVoiceBot: dom.needsVoiceBot.checked,
+      notifySME: dom.notifySME.checked
+    };
+  }
+
+  function applyInputs(x){
+    if(!x) return;
+    dom.scenario.value = x.scenario || dom.scenario.value;
+    dom.priority.value = x.priority || dom.priority.value;
+    dom.incidentId.value = x.incidentId || "";
+    dom.markets.value = x.markets || "";
+    dom.startTime.value = x.startTime || "";
+    dom.customerIssue.value = x.customerIssue || "";
+    dom.impact.value = x.impact || "";
+    dom.widespread.checked = !!x.widespread;
+    dom.highVolume.checked = !!x.highVolume;
+    dom.needsBanner.checked = !!x.needsBanner;
+    dom.needsNetta.checked = !!x.needsNetta;
+    dom.needsVoiceBot.checked = !!x.needsVoiceBot;
+    dom.notifySME.checked = !!x.notifySME;
+  }
+
+  function persist(){
+    const payload = { inputs: captureInputs(), model };
+    localStorage.setItem(stateKey, JSON.stringify(payload));
+  }
+
+  function restore(){
+    const raw = localStorage.getItem(stateKey);
+    if(!raw) return false;
+    try{
+      const payload = JSON.parse(raw);
+      applyInputs(payload.inputs);
+      if(payload.model){
+        model = payload.model;
+        model.activeTemplate = model.activeTemplate || "teams";
+        model.tasks = model.tasks || [];
+        model.logs = model.logs || [];
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+
+  // Buttons + copy
+  dom.btnBuild.addEventListener("click", ()=>{
+    buildTasks(); renderTasks(); renderTemplate(); renderOwners();
+    setStatus("In progress"); persist();
+  });
+
+  dom.btnSave.addEventListener("click", ()=>{
+    renderTemplate(); renderOwners(); persist();
+    setStatus("Saved"); setTimeout(()=>setStatus("In progress"), 900);
+  });
+
+  dom.btnReset.addEventListener("click", ()=>{
+    if(!confirm("Reset everything on this page?")) return;
+    localStorage.removeItem(stateKey);
+    location.reload();
+  });
+
+  dom.btnCopy.addEventListener("click", async ()=>{
+    try{
+      await navigator.clipboard.writeText(dom.templateBody.textContent);
+      dom.btnCopy.textContent = "Copied!";
+      setTimeout(()=>dom.btnCopy.textContent="Copy", 900);
+    }catch(e){ alert("Copy failed. Select the text and copy manually."); }
+  });
+
+  // Live updates
+  ["incidentId","markets","startTime","customerIssue","impact","priority"].forEach(id=>{
+    $(id).addEventListener("input", ()=>{ renderTemplate(); persist(); });
+  });
+  ["widespread","highVolume","needsBanner","needsNetta","needsVoiceBot","notifySME"].forEach(id=>{
+    $(id).addEventListener("change", ()=>{ renderTemplate(); persist(); });
+  });
+
+  dom.btnAddLog.addEventListener("click", ()=>{
+    const t = dom.logText.value.trim();
+    if(!t) return;
+    addLog(t);
+    dom.logText.value = "";
+  });
+
+  // Init
+  initScenario();
+  const hadState = restore();
+  if(!hadState){ buildTasks(); }
+  renderTabs(); renderTemplate(); renderTasks(); renderTimeline(); renderOwners();
+  updateProgress();
+})();
+</script>
+</body>
+</html>
